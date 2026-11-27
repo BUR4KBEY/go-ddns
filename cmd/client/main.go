@@ -5,7 +5,6 @@ import (
 	"log"
 	"net"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/bur4kbey/go-ddns/internal/crypto"
@@ -58,7 +57,12 @@ func main() {
 
 			var lastTXT string
 
-			process(recordName, secret, out, &lastTXT)
+			if err := process(recordName, secret, out, &lastTXT); err != nil {
+				if !keepAlive {
+					log.Fatal(err)
+				}
+				log.Print(err)
+			}
 
 			if keepAlive {
 				log.Printf("Entering keep-alive mode. Checking every 5 minutes.")
@@ -66,7 +70,9 @@ func main() {
 				defer ticker.Stop()
 
 				for range ticker.C {
-					process(recordName, secret, out, &lastTXT)
+					if err := process(recordName, secret, out, &lastTXT); err != nil {
+						log.Print(err)
+					}
 				}
 			}
 		},
@@ -84,43 +90,39 @@ func main() {
 	}
 }
 
-func process(recordName, secret, out string, lastTXT *string) {
-	// Look up TXT record
+func process(recordName, secret, out string, lastTXT *string) error {
 	txts, err := net.LookupTXT(recordName)
 	if err != nil {
-		log.Printf("Error looking up TXT record for %s: %v", recordName, err)
-		return
+		return fmt.Errorf("error looking up TXT record for %s: %w", recordName, err)
 	}
 
 	if len(txts) == 0 {
-		log.Printf("No TXT records found for %s", recordName)
-		return
+		return fmt.Errorf("no TXT records found for %s", recordName)
 	}
 
-	// We assume the first TXT record is the one we want. Cloudflare handles multiple,
-	// but our server updates a specific one. Let's just pick the first.
-	// Sometimes TXT records are split into multiple strings by DNS protocol, net.LookupTXT handles concatenation.
-	encryptedIP := strings.Join(txts, "")
+	// Each entry is one TXT record (net.LookupTXT already joins a record's strings).
+	// Other TXT records can share the name, so use the first one that decrypts.
+	var decryptErr error
+	for _, encryptedIP := range txts {
+		if encryptedIP == *lastTXT {
+			log.Printf("TXT record hasn't changed. Skipping decryption.")
+			return nil
+		}
 
-	if encryptedIP == *lastTXT {
-		// No change
-		log.Printf("TXT record hasn't changed. Skipping decryption.")
-		return
+		ip, err := crypto.Decrypt(encryptedIP, secret)
+		if err != nil {
+			decryptErr = err
+			continue
+		}
+
+		if err := os.WriteFile(out, []byte(ip), 0644); err != nil {
+			return fmt.Errorf("error writing IP to file %s: %w", out, err)
+		}
+
+		log.Printf("Successfully decrypted IP (%s) and wrote to %s", ip, out)
+		*lastTXT = encryptedIP
+		return nil
 	}
 
-	ip, err := crypto.Decrypt(encryptedIP, secret)
-	if err != nil {
-		log.Printf("Error decrypting IP: %v", err)
-		return
-	}
-
-	// Write to file
-	err = os.WriteFile(out, []byte(ip), 0644)
-	if err != nil {
-		log.Printf("Error writing IP to file %s: %v", out, err)
-		return
-	}
-
-	log.Printf("Successfully decrypted IP (%s) and wrote to %s", ip, out)
-	*lastTXT = encryptedIP
+	return fmt.Errorf("error decrypting IP from %s: %w", recordName, decryptErr)
 }
