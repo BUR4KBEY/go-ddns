@@ -61,10 +61,7 @@ func main() {
 				recordName = domain
 			}
 
-			cfClient, err := cloudflare.NewClient(cfToken)
-			if err != nil {
-				log.Fatalf("Failed to initialize Cloudflare client: %v", err)
-			}
+			cfClient := cloudflare.NewClient(cfToken)
 
 			log.Printf("Starting GO-DDNS server for record: %s", recordName)
 
