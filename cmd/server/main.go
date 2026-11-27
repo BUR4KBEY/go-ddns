@@ -57,7 +57,7 @@ func main() {
 			}
 
 			recordName := fmt.Sprintf("%s.%s", key, domain)
-			if key == "@" || key == "" {
+			if key == "@" {
 				recordName = domain
 			}
 
