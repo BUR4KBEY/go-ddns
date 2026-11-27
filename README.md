@@ -19,10 +19,11 @@ By using encryption, your public IP remains hidden from anyone who doesn't have 
 
 ## Prerequisites
 
+- Go 1.27.4 or newer to build from source (not needed for the Docker images).
 - A Cloudflare account with a managed domain.
 - A Cloudflare API Token with `Zone:DNS:Edit` permissions.
 - Your Cloudflare **Zone ID**.
-- A **Secret Key** for encryption (a 32-byte hex string). You can generate one with:
+- A **Secret Key** for encryption (a 32-byte hex string). Generate it once and use the same value on both machines:
   ```bash
   openssl rand -hex 32
   ```
@@ -31,13 +32,15 @@ By using encryption, your public IP remains hidden from anyone who doesn't have 
 
 The easiest way to configure Go DDNS is through environment variables or a `.env` file:
 
-| Variable                   | Description                                              |
-| :------------------------- | :------------------------------------------------------- |
-| `GO_DDNS_SECRET`           | Your 32-byte hex encryption secret.                      |
-| `GO_DDNS_CLOUDFLARE_TOKEN` | Your Cloudflare API Token (required for Reporter).       |
-| `GO_DDNS_ZONE_ID`          | Your Cloudflare Zone ID (required for Reporter).         |
-| `GO_DDNS_DOMAIN`           | Your base domain (e.g., `domain.tld`).                   |
-| `GO_DDNS_KEY`              | The subdomain/key for the TXT record (e.g., `_go_ddns`). |
+| Variable                   | Description                                                                            |
+| :------------------------- | :------------------------------------------------------------------------------------- |
+| `GO_DDNS_SECRET`           | Your 32-byte hex encryption secret.                                                    |
+| `GO_DDNS_CLOUDFLARE_TOKEN` | Your Cloudflare API Token (required for Reporter).                                     |
+| `GO_DDNS_ZONE_ID`          | Your Cloudflare Zone ID (required for Reporter).                                       |
+| `GO_DDNS_DOMAIN`           | Your base domain (e.g., `domain.tld`).                                                 |
+| `GO_DDNS_KEY`              | The subdomain/key for the TXT record (e.g., `_go_ddns`), or `@` for the domain itself. |
+
+Every variable can also be passed as a flag (`--secret`, `--cf-token`, `--zone-id`, `--domain`, `--key`). Prefer environment variables for the secret and token: command-line flags are visible to other users in the process list.
 
 ## Usage Examples
 
@@ -49,10 +52,10 @@ If you have [just](https://github.com/casey/just) installed, you can build and r
 
 ```bash
 just build
+export GO_DDNS_SECRET="your_32_byte_hex_secret"
+export GO_DDNS_CLOUDFLARE_TOKEN="your_cloudflare_token_here"
 ./bin/server --domain "domain.tld" \
   --key "_go_ddns" \
-  --secret "$(openssl rand -hex 32)" \
-  --cf-token "your_cloudflare_token_here" \
   --zone-id "your_zone_id"
 ```
 
@@ -60,16 +63,18 @@ just build
 
 ```bash
 just build
+export GO_DDNS_SECRET="your_32_byte_hex_secret" # the same secret as the Reporter
 ./bin/client --domain "domain.tld" \
   --key "_go_ddns" \
-  --secret "$(openssl rand -hex 32)" \
   --out "ip.txt" \
   --keep-alive
 ```
 
+Without `--keep-alive` the Retriever runs once and exits with status 1 if the record can't be read, decrypted or written.
+
 ### Docker Compose
 
-You can easily run both or either component using Docker Compose. This is ideal for home servers or remote gateways.
+You can easily run both or either component using Docker Compose. This is ideal for home servers or remote gateways. The Reporter image runs as an unprivileged user; the Retriever image runs as root so it can write to the mounted directory (set `user:` to run it as your own user if that user owns `./data`).
 
 ```yaml
 services:
@@ -94,5 +99,7 @@ services:
       GO_DDNS_KEY: _go_ddns
     command: ['--keep-alive', '--out', '/data/ip.txt']
     volumes:
-      - ./ip.txt:/data/ip.txt
+      - ./data:/data
 ```
+
+The IP is written to `./data/ip.txt`. Mount a directory rather than the file itself: if `./ip.txt` does not exist yet, Docker creates a directory in its place and the Retriever can't write to it.
