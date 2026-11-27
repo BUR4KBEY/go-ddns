@@ -95,7 +95,7 @@ func updateIP(cfClient *cloudflare.Client, zoneID, recordName, secret string, la
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	ip, err := ipfetcher.FetchPublicIP("")
+	ip, err := ipfetcher.FetchPublicIP(ctx)
 	if err != nil {
 		log.Printf("Error fetching public IP: %v", err)
 		return
