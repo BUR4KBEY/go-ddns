@@ -49,7 +49,7 @@ func TestDecryptWrongSecret(t *testing.T) {
 
 func TestDecryptInvalidCiphertext(t *testing.T) {
 	secret := "my-secret"
-	
+
 	_, err := Decrypt("invalid-base64-string", secret)
 	if err == nil {
 		t.Fatal("Expected error when decrypting invalid base64, got nil")
