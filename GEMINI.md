@@ -17,9 +17,9 @@ A Go-based Dynamic DNS (DDNS) solution that updates Cloudflare DNS records. It c
 
 ## Core Technologies
 
-- **Language:** Go 1.26.1+
+- **Language:** Go 1.27.4+
 - **CLI Framework:** Cobra
-- **DNS Provider:** Cloudflare (via `cloudflare-go`)
+- **DNS Provider:** Cloudflare (via the `dns` package of `cloudflare-go/v7`; importing the SDK root package links every API service)
 - **Config:** `.env` via `godotenv`
 - **Task Runner:** `just`
 
