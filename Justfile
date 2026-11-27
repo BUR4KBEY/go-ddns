@@ -18,7 +18,7 @@ build: build-server build-client
 # Run both server and client simultaneously
 run: build
     #!/usr/bin/env bash
-    set -e
+    set -euo pipefail
     echo "Starting GO-DDNS Server..."
     ./bin/server &
     SERVER_PID=$!
