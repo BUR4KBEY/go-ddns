@@ -3,7 +3,7 @@ module github.com/bur4kbey/go-ddns
 go 1.27.4
 
 require (
-	github.com/cloudflare/cloudflare-go/v7 v7.15.0
+	github.com/cloudflare/cloudflare-go/v7 v7.16.0
 	github.com/joho/godotenv v1.5.1
 	github.com/spf13/cobra v1.10.2
 )
